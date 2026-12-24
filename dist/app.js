@@ -1,6 +1,7 @@
-const q=(title,intro,options,caseText='')=>({title,intro,options,caseText});
+const q = (title, intro, options, caseText = '', explanation = '') =>
+  ({title, intro, options, caseText, explanation});
 const trials=[
- {name:'Population ethics',steps:[
+ {name:'Population ethics', illustration: i => i < 2 ? worlds([50, i ? 30 : 20]) : '', steps:[
  ()=>q('Which world is better?', 'Imagine two possible worlds. Everyone in each world has the same lifetime welfare, measured on a common scale. Zero is a life neither good nor bad.', ['World A is better','World B is better','They are equally good','I need more information']),
  ()=>q('What if World B improved?', 'Keep World A exactly as it was. Now raise everyone in World B from 20 to 30. The larger world has more welfare in total, while each person in the smaller world fares better.', ['World A is better','World B is better','They are equally good','I need more information']),
  a=>a[1]===0?q('Would a higher average justify a death?', 'Try one specific rule: maximize average welfare tomorrow among the people alive tomorrow. Someone with a good future is below that average. If they died today, the average would rise even if nobody else benefited.', ['Yes, the higher average settles it','No, their claim to keep living takes priority','I am unsure'], 'The person wants to live. Would it be permissible to end their life solely to raise tomorrow’s average?'):
@@ -18,8 +19,71 @@ const trials=[
  a=>a[1]===0?q('Would one small benefit suffice?', 'Keep the privacy violation the same. Count every effect, including the violation itself.', ['Yes, any net benefit is enough','No, the gain would have to be substantial','I am unsure'], 'What if reading the diary produced only a tiny net gain overall?'):q('Does the claim have a limit?', 'Change the stakes. Reading the diary is now the only way to prevent a catastrophe.', ['The refusal still binds','At this threshold, reading is permissible','I am unsure']),
  privacyReason,
  a => a[3] === DUTY ? compareBreaches() : compareOutcomes()
- ], result: rightsResult}
+ ], result: rightsResult},
+ {
+   name: 'Anthropic reasoning',
+   illustration: i => i === 0 ? worlds() : '',
+   steps: [
+     () => q('How likely is World B?',
+       'A fair coin decides which world exists. You wake up alone in a room. In either world, everyone wakes in an identical room with the same memories as you.',
+       ['One half. I’d keep the coin’s original odds', 'Two thirds. World B has twice as many people who could be me', 'I’m unsure'],
+       '',
+       'Under SIA, World B accounts for 100 of the 150 possible observers, giving it a probability of ⅔. Under SSA, everyone in both worlds shares your evidence, so the probability stays at ½.'),
+     a => q('Sleeping Beauty',
+       ['You kept the odds even for two different populations.', 'You gave the larger population twice the weight.', 'You left the odds of World B open.'][a[0]] +
+       ' Now a fair coin decides how often you wake. On heads you wake only on Monday. On tails you wake on Monday and Tuesday, with all memory of Monday erased before Tuesday.',
+       ['One half. I knew I’d wake up either way', 'One third. Only one of the three possible awakenings follows heads', 'I’m unsure'],
+       'You wake up during the experiment and can’t tell which day it is. How likely is heads?',
+       'If each awakening counts as a separate observation, SIA gives heads ⅓ and SSA gives it ½. Do two awakenings of one person count the same way as two people?'),
+     () => q('The Doomsday Argument',
+       'A fair coin decides a colony’s fate. On heads, only 100 people will ever be born there. On tails, 1,000 will. Count everyone across all generations.',
+       ['Even odds. Each history has 50 people who could be me', '10 to 1 for heads. The first 50 make up a larger share of the smaller colony', 'I’m unsure'],
+       'All you know about your place in the colony is that you’re among the first 50 births. What odds would you give heads?',
+       'SIA counts 50 matching births in each history, so the odds stay even. SSA compares 50 out of 100 with 50 out of 1,000, giving the smaller colony a 10 to 1 advantage.'),
+     () => q('The Presumptuous Philosopher',
+       'Before considering your own existence, you give two theories equal odds. One predicts a million times as many observers as the other. In both universes, the same fraction of observers share your evidence.',
+       ['Keep the theories equally likely', 'Favor the larger universe by a million to one', 'I’m unsure'],
+       'An experiment tomorrow will settle the question. What odds should you give the larger universe today?',
+       'SIA counts a million times as many observers with your evidence in the larger universe. SSA sees the same fraction in each, so the theories stay tied.')
+   ],
+   result: anthropicResult,
+   guide: `<div class="assumptions">
+     <section><h3>Self-Indication Assumption (SIA)</h3>
+       <p>Weight each world’s starting probability by the <strong>number of observers</strong> who share your evidence in that world.</p></section>
+     <section><h3>Self-Sampling Assumption (SSA)</h3>
+       <p>Imagine you’re a random member of the group in each world. Weight its starting probability by the <strong>fraction of the group</strong> who share your evidence.</p></section>
+   </div>`
+ }
 ];
+
+// Each case offers the original odds, revised odds, then uncertainty.
+function anthropicResult([world, beauty, colony, universe]) {
+  const EVEN = 0, REVISED = 1, UNSURE = 2;
+  if (world !== UNSURE && universe !== UNSURE && world !== universe) {
+    return ['Does scale change the rule?', world === REVISED
+      ? 'Twice as many people persuaded you to favor World B, but a million times as many left the theories tied. At what point does the number stop mattering?'
+      : 'You kept the coin’s odds even, then favored the larger universe. Would a million people in World B have changed your first answer?'];
+  }
+
+  const size = world === UNSURE ? universe : world;
+  if (size === UNSURE || colony === UNSURE) {
+    return ['When is population size a clue?',
+      'In World B, everyone shares your evidence. In the colony, only the first 50 people do. Would you count how many people share your evidence or compare their share of the population?'];
+  }
+  if (size === colony) {
+    return size === EVEN
+      ? ['Population size left your odds unchanged.', 'You kept the odds even both when the number of people matching your evidence changed and when their share changed. What could your place in a population tell you about its size?']
+      : ['You changed the odds both ways.', 'You favored a larger population when more people shared your evidence and a smaller colony when a greater fraction did. Which would you favor if the count and the fraction pointed in opposite directions?'];
+  }
+
+  const view = size === REVISED ? 'self-indication' : 'self-sampling';
+  const analogy = beauty === UNSURE
+    ? 'You left open whether to apply the same rule to separate awakenings of one person.'
+    : beauty === size
+      ? 'Your Sleeping Beauty answer follows the same pattern if each awakening counts separately.'
+      : 'Your Sleeping Beauty answer breaks that pattern. What changes when the extra observer is you waking up a second time?';
+  return [`Your population answers fit ${view}.`, analogy];
+}
 
 // The first three answers retain their original meanings in saved notebooks.
 const DUTY = 0, OUTCOME = 1;
@@ -135,7 +199,18 @@ let saved;try{saved=JSON.parse(localStorage.getItem('thoughtTrials1'))}catch{}
 let answers=trials.map((t,i)=>{const a=[];for(const n of Array.isArray(saved?.[i])?saved[i]:[]){if(!Number.isInteger(n)||!t.steps[a.length]||!t.steps[a.length](a).options[n])break;a.push(n)}return a});
 let current=0,step=answers[0].length;
 function openTrial(i,s=answers[i].length){current=i;step=s;dialog.close();render();main.focus();window.scrollTo(0,0)}
-function worlds(){return '<div class="worlds">'+[50,100].map((n,i)=>'<section class="world '+(i?'b':'')+'"><div class="mini">World '+(i?'B':'A')+'</div><h3>'+n+' people</h3><div class="plot" aria-hidden="true">'+'<i></i>'.repeat(n)+'</div><footer><strong>'+(i?(step?30:20):50)+'</strong> welfare per person</footer></section>').join('')+'</div>'}
+function worlds(welfare) {
+  const cards = [50, 100].map((n, i) => {
+    const label = welfare ? `<strong>${welfare[i]}</strong> welfare per person`
+      : `Created on <strong>${i ? 'tails' : 'heads'}</strong>`;
+    return `<section class="world ${i ? 'b' : ''}">
+      <div class="mini">World ${i ? 'B' : 'A'}</div><h3>${n} people</h3>
+      <div class="plot" aria-hidden="true">${'<i></i>'.repeat(n)}</div>
+      <footer>${label}</footer>
+    </section>`;
+  });
+  return `<div class="worlds">${cards.join('')}</div>`;
+}
 function isComplete(trial, responses) {
   return responses.length === trial.steps.length;
 }
@@ -145,8 +220,26 @@ const t = trials[current], a = answers[current], done = step === t.steps.length;
 const side='<aside><h2>The trials</h2><nav>'+trials.map((x,i)=>'<button class="'+(current===i?'active':'')+'" data-trial="'+i+'"><span>'+String(i+1).padStart(2,'0')+'</span>'+x.name+'</button>').join('')+'</nav><p>Your notebook keeps your answers and the arguments they support on this device.</p></aside>';
 const progress = done ? 'Reflection' : `Question ${step + 1} of ${t.steps.length}`;
 let body = `<div class="eyebrow">${t.name} &nbsp; / &nbsp; <span>${progress}</span></div>`;
-if(done){const [heading,note]=t.result(a);body+='<h1>'+heading+'</h1><p class="lead">'+note+'</p><h2>Your reasoning</h2>'+a.map((n,j)=>'<button class="entry" data-edit="'+j+'"><small>'+t.steps[j](a).title+'</small>'+t.steps[j](a).options[n]+'</button>').join('')+'<button class="action" id="next">'+(current===2?'Open my notebook':'Explore '+trials[current+1].name.toLowerCase())+'</button>'}
-else{const x=t.steps[step](a);body+='<h1>'+x.title+'</h1><p class="lead">'+x.intro+'</p>'+(current===0&&step<2?worlds():x.caseText?'<div class="case">'+x.caseText+'</div>':'')+'<div class="choices">'+x.options.map((s,i)=>'<button class="choice" data-answer="'+i+'">'+s+'</button>').join('')+'</div>'+(step?'<button class="back" id="back">Previous question</button>':'')}
+if (done) {
+  const [heading, note] = t.result(a);
+  const next = trials[current + 1];
+  body += `<h1>${heading}</h1><p class="lead">${note}</p>${t.guide || ''}<h2>Your reasoning</h2>`;
+  body += a.map((n, j) => {
+    const question = t.steps[j](a);
+    return `<button class="entry" data-edit="${j}"><small>${question.title}</small>${question.options[n]}
+      ${question.explanation ? `<span class="explanation">${question.explanation}</span>` : ''}
+    </button>`;
+  }).join('');
+  body += `<button class="action" id="next">${next ? 'Explore ' + next.name.toLowerCase() : 'Open my notebook'}</button>`;
+} else {
+  const x = t.steps[step](a);
+  body += `<h1>${x.title}</h1><p class="lead">${x.intro}</p>`;
+  body += t.illustration?.(step) || '';
+  if (x.caseText) body += `<div class="case">${x.caseText}</div>`;
+  body += '<div class="choices">' + x.options.map((s, i) =>
+    `<button class="choice" data-answer="${i}">${s}</button>`).join('') + '</div>';
+  if (step) body += '<button class="back" id="back">Previous question</button>';
+}
 main.innerHTML = `<div class="layout"><article>${body}</article>${side}</div>`;
 document.querySelector('#count').textContent = trials.filter((trial, i) => isComplete(trial, answers[i])).length;
 }
@@ -165,4 +258,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 if(b.dataset.answer!==undefined){const n=Number(b.dataset.answer),a=answers[current];if(a[step]!==n)a.splice(step,Infinity,n);try{localStorage.setItem('thoughtTrials1',JSON.stringify(answers))}catch{}openTrial(current,step+1)}
 else if(b.dataset.trial!==undefined)openTrial(Number(b.dataset.trial));
 else if(b.dataset.edit!==undefined)openTrial(current,Number(b.dataset.edit));
-else if(b.id==='back')openTrial(current,step-1);else if(b.id==='notes'||(b.id==='next'&&current===2))notebook();else if(b.id==='next')openTrial(current+1);else if(b.id==='close')dialog.close()});render();
+else if(b.id==='back')openTrial(current,step-1);
+else if(b.id==='notes')notebook();
+else if(b.id==='next')trials[current+1] ? openTrial(current+1) : notebook();
+else if(b.id==='close')dialog.close()});render();

@@ -3,6 +3,18 @@
 /* Keep longer names like “Pluralistic consequentialism” on the page. */
 article { min-width: 0; }
 .eyebrow span { white-space: nowrap; }
+/* Keep all ten rows of people between the population label and the footer. */
+.plot { row-gap: 3px; max-width: 180px; }
+.plot i { max-width: 9px; max-height: 9px; }
+.assumptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 14px;
+  margin-bottom: 28px;
+}
+.assumptions section { padding: 18px; background: #e7ecd9; border-radius: 12px; }
+.assumptions h3 { font: 21px/1.2 Georgia, serif; margin-bottom: 8px; }
+.explanation { display: block; color: #4c5d54; font-size: 14px; margin-top: 6px; }
 h1, .entry { overflow-wrap: anywhere; }
 h1 { text-wrap: balance; }
 @media (max-width: 480px) {
@@ -11,5 +23,6 @@ h1 { text-wrap: balance; }
   .mark { width: 30px; height: 30px; font-size: 25px; flex-shrink: 0; }
   #notes { padding: 4px 0; white-space: nowrap; }
   h1 { font-size: clamp(32px, 10vw, 43px); }
+  .world h3 { font-size: 23px; }
   .case { font-size: 21px; padding: 18px; }
 }
