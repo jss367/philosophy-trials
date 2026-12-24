@@ -15,22 +15,152 @@ const trials=[
  {name:'Rights and consequences',steps:[
  ()=>q('May you break a promise to help?', 'You promised to help a friend move. A stranger urgently needs a ride to a clinic. Only you can drive them.', ['Break the promise','Keep the promise','It depends on what is at stake']),
  ()=>q('How much turns on consent?', 'An organizer can secretly read a private diary and use what they learn to bring several people considerable relief. The writer explicitly refused permission.', ['Read it if the overall outcome really is best','Respect the refusal despite the lost benefit','I am unsure'], 'Suppose the intrusion will never be discovered. Does the writer still have a claim against it?'),
- a=>a[1]===0?q('Would one small benefit suffice?', 'Keep the privacy violation the same. Count every effect, including the violation itself.', ['Yes, any net benefit is enough','No, the gain would have to be substantial','I am unsure'], 'What if reading the diary produced only a tiny net gain overall?'):q('Does the claim have a limit?', 'Change the stakes. Reading the diary is now the only way to prevent a catastrophe.', ['The refusal still binds','At this threshold, reading is permissible','I am unsure'])],
- result:a=>[a[1]===0?'You gave consequences priority in the diary case.':a[1]===1?'You gave privacy independent weight.':'You left the ordinary privacy case open.',a[1]===0?['Your answers fit an outcome-maximizing rule even at very small margins.','You require more than a positive balance. What justifies the threshold you would set?','You have left open whether a small benefit could justify the same intrusion.'][a[2]]:['Your last answer treats the refusal as binding even at catastrophic stakes.','You allow a sufficiently grave outcome to override a claim. This fits a threshold approach to rights.','You have left the limit of the privacy claim unresolved.'][a[2]]]}
+ a=>a[1]===0?q('Would one small benefit suffice?', 'Keep the privacy violation the same. Count every effect, including the violation itself.', ['Yes, any net benefit is enough','No, the gain would have to be substantial','I am unsure'], 'What if reading the diary produced only a tiny net gain overall?'):q('Does the claim have a limit?', 'Change the stakes. Reading the diary is now the only way to prevent a catastrophe.', ['The refusal still binds','At this threshold, reading is permissible','I am unsure']),
+ privacyReason,
+ a => a[3] === DUTY ? compareBreaches() : compareOutcomes()
+ ], result: rightsResult}
 ];
+
+// The first three answers retain their original meanings in saved notebooks.
+const DUTY = 0, OUTCOME = 1;
+function privacyReason(a) {
+  const context = a[1] === 0 ? [
+    'You would read the diary even for a tiny net gain.',
+    'You would need a substantial gain to read the diary.',
+    'You left open whether a small gain would justify reading the diary.'
+  ] : [
+    'You would respect the refusal even in a catastrophe.',
+    'You would read the diary to prevent a catastrophe.',
+    'You left open whether a catastrophe would justify reading the diary.'
+  ];
+  return q('What role does consent play?',
+    context[a[2]] + ' Now focus on a small benefit. Even after counting the loss of privacy, reading the diary would make the overall outcome slightly better.',
+    [
+      'Yes. I can still have a duty to respect the writer’s refusal',
+      'No. The best overall outcome decides what I should do',
+      'I’m unsure whether the refusal creates a separate duty'
+    ],
+    'Could the writer’s refusal still give you a duty to leave the diary closed?');
+}
+
+function compareBreaches() {
+  return q('How much would it take?',
+    'You can prevent harm only by reading a diary against the writer’s wishes. In one case you need a single routine entry. In the other you must read years of intimate entries. Nobody will find out in either case.',
+    [
+      'One cutoff applies to every duty. Both breaches require the same stakes',
+      'The more serious the breach, the more harm I must prevent to justify it',
+      'No amount of harm would justify either breach',
+      'I could justify reading one entry, but never the entire diary',
+      'I’m unsure how the two compare'
+    ],
+    'Would you have to prevent more harm to justify the deeper intrusion?');
+}
+
+function compareOutcomes() {
+  return q('Are the two rescues equally good?',
+    'Two rescue plans save the same people. Everyone’s well-being, including the writer’s, is exactly the same under both plans, now and later. Only one plan requires someone to read the diary without permission.',
+    [
+      'Leaving it closed is better. Privacy and well-being both matter in themselves',
+      'The outcomes are equal. Only well-being matters in itself',
+      'These outcomes are equal, but I count other goods like fairness alongside well-being',
+      'I’m unsure what makes one outcome better'
+    ],
+    'Does preserving privacy make the outcome better in its own right?');
+}
+
+function rightsResult(a) {
+  const [, diary, stakes, reason, comparison] = a;
+  const acceptsTinyGain = diary === 0 && stakes === 0;
+  const requiresMore = diary === 0 && stakes === 1;
+  const acceptsException = diary === 0 || stakes === 1;
+
+  if (reason === DUTY) {
+    const [heading, explanation] = [
+      ['Fixed-threshold deontology',
+        'On this view, the duty to respect the refusal holds even when reading would do a little more good. Once the danger reaches a single cutoff, the outcome can decide. That cutoff stays the same for one entry and the whole diary.'],
+      ['Sliding-scale threshold deontology',
+        'On this view, a more serious breach requires greater danger to override the duty of privacy. The risk that justifies reading one entry could still be too small to justify reading the whole diary.'],
+      ['An absolute duty of privacy',
+        'For you, the writer’s refusal holds even if reading a single entry would prevent a catastrophe. You set no point at which the stakes alone would release you from that duty.'],
+      ['Different limits for different breaches',
+        'You allow an exception for one entry but draw an absolute line at the whole diary. A sliding threshold would still allow the deeper intrusion at sufficiently high stakes.'],
+      ['A duty with an open question',
+        'You give the refusal force even after weighing the outcomes. A fixed threshold would set one cutoff for all duties. A sliding threshold would rise with the gravity of the breach. You left that choice open.']
+    ][comparison];
+
+    if (comparison === 2 && acceptsException) {
+      return ['When does the refusal bind?',
+        'You allowed reading the diary earlier, then ruled out both intrusions at any stakes. Would the earlier case be an exception, or should the refusal always bind?'];
+    }
+    if (acceptsTinyGain) {
+      return ['Is a small gain enough?', 'You first allowed reading for any net gain, then said the refusal could still bind you. ' +
+        'Your later answers suggest ' + heading.toLowerCase() + '. Would you reconsider the tiny gain?'];
+    }
+    if (comparison === 4 && acceptsException) {
+      return ['Threshold deontology', 'You allow an exception to a duty when enough is at stake. ' + explanation];
+    }
+    return [heading, explanation];
+  }
+
+  if (reason !== OUTCOME) {
+    const values = [
+      'You value privacy alongside well-being.',
+      'You judge outcomes by well-being alone.',
+      'You see room for values beyond well-being, even though the rescues ended equally well.',
+      'You left open which values make an outcome better.'
+    ];
+    return ['Does a separate duty remain?', values[comparison] +
+      ' You’re still deciding whether the best outcome settles what to do or the writer’s refusal can independently limit your choice.'];
+  }
+
+  const [heading, explanation] = [
+    ['Pluralistic consequentialism',
+      'You count both privacy and well-being as goods in their own right. Preserving privacy makes one rescue better even though everyone fares equally well. For you, that comparison settles what to do.'],
+    ['Welfare consequentialism',
+      'You choose by the overall outcome and judge it by well-being alone. Privacy matters when it affects how people fare, so the two rescues tie.'],
+    ['Pluralistic consequentialism',
+      'You give the two rescues equal marks, yet you judge outcomes by more than well-being. A difference in fairness, for example, could tip the balance even if nobody’s well-being changed.'],
+    ['Consequentialism',
+      'For you, the best outcome decides what to do. You left open whether well-being alone determines that ranking or whether other goods count in their own right.']
+  ][comparison];
+  if (requiresMore) {
+    return ['How much better is enough?', 'Your last two answers suggest ' + heading.toLowerCase() +
+      '. Earlier you wanted a substantial net gain. ' +
+      'If every cost is already counted, would you still require a larger gain?'];
+  }
+  return [heading, explanation];
+}
 const main=document.querySelector('main'), dialog=document.querySelector('dialog');
 let saved;try{saved=JSON.parse(localStorage.getItem('thoughtTrials1'))}catch{}
 let answers=trials.map((t,i)=>{const a=[];for(const n of Array.isArray(saved?.[i])?saved[i]:[]){if(!Number.isInteger(n)||!t.steps[a.length]||!t.steps[a.length](a).options[n])break;a.push(n)}return a});
 let current=0,step=answers[0].length;
 function openTrial(i,s=answers[i].length){current=i;step=s;dialog.close();render();main.focus();window.scrollTo(0,0)}
 function worlds(){return '<div class="worlds">'+[50,100].map((n,i)=>'<section class="world '+(i?'b':'')+'"><div class="mini">World '+(i?'B':'A')+'</div><h3>'+n+' people</h3><div class="plot" aria-hidden="true">'+'<i></i>'.repeat(n)+'</div><footer><strong>'+(i?(step?30:20):50)+'</strong> welfare per person</footer></section>').join('')+'</div>'}
-function render(){const t=trials[current],a=answers[current],done=step===3;
+function isComplete(trial, responses) {
+  return responses.length === trial.steps.length;
+}
+
+function render(){
+const t = trials[current], a = answers[current], done = step === t.steps.length;
 const side='<aside><h2>The trials</h2><nav>'+trials.map((x,i)=>'<button class="'+(current===i?'active':'')+'" data-trial="'+i+'"><span>'+String(i+1).padStart(2,'0')+'</span>'+x.name+'</button>').join('')+'</nav><p>Your notebook keeps your answers and the arguments they support on this device.</p></aside>';
-let body='<div class="eyebrow">'+t.name+' &nbsp; / &nbsp; '+(done?'Reflection':'Question '+(step+1)+' of 3')+'</div>';
+const progress = done ? 'Reflection' : `Question ${step + 1} of ${t.steps.length}`;
+let body = `<div class="eyebrow">${t.name} &nbsp; / &nbsp; <span>${progress}</span></div>`;
 if(done){const [heading,note]=t.result(a);body+='<h1>'+heading+'</h1><p class="lead">'+note+'</p><h2>Your reasoning</h2>'+a.map((n,j)=>'<button class="entry" data-edit="'+j+'"><small>'+t.steps[j](a).title+'</small>'+t.steps[j](a).options[n]+'</button>').join('')+'<button class="action" id="next">'+(current===2?'Open my notebook':'Explore '+trials[current+1].name.toLowerCase())+'</button>'}
 else{const x=t.steps[step](a);body+='<h1>'+x.title+'</h1><p class="lead">'+x.intro+'</p>'+(current===0&&step<2?worlds():x.caseText?'<div class="case">'+x.caseText+'</div>':'')+'<div class="choices">'+x.options.map((s,i)=>'<button class="choice" data-answer="'+i+'">'+s+'</button>').join('')+'</div>'+(step?'<button class="back" id="back">Previous question</button>':'')}
-main.innerHTML='<div class="layout"><article>'+body+'</article>'+side+'</div>';document.querySelector('#count').textContent=answers.filter(x=>x.length===3).length}
-function notebook(){document.querySelector('#entries').innerHTML=trials.map((t,i)=>'<button class="entry" data-trial="'+i+'"><small>'+t.name+'</small>'+(answers[i].length===3?t.result(answers[i])[0]:answers[i].length?'Continue trial':'Start trial')+'</button>').join('');dialog.showModal()}
+main.innerHTML = `<div class="layout"><article>${body}</article>${side}</div>`;
+document.querySelector('#count').textContent = trials.filter((trial, i) => isComplete(trial, answers[i])).length;
+}
+
+function notebook() {
+  document.querySelector('#entries').innerHTML = trials.map((trial, i) => {
+    const a = answers[i];
+    const summary = isComplete(trial, a) ? trial.result(a)[0]
+      : a.length ? `Continue at question ${a.length + 1} of ${trial.steps.length}` : 'Start trial';
+    return `<button class="entry" data-trial="${i}"><small>${trial.name}</small>${summary}</button>`;
+  }).join('');
+  dialog.showModal();
+}
+
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 if(b.dataset.answer!==undefined){const n=Number(b.dataset.answer),a=answers[current];if(a[step]!==n)a.splice(step,Infinity,n);try{localStorage.setItem('thoughtTrials1',JSON.stringify(answers))}catch{}openTrial(current,step+1)}
 else if(b.dataset.trial!==undefined)openTrial(Number(b.dataset.trial));
